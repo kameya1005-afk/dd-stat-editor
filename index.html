@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>DD Stat Editor</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background-color: #1a1a1a; color: #eee; font-size: 14px; }
+        .panel { background-color: #2a2a2a; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
+        
+        button { padding: 8px 12px; cursor: pointer; border: none; border-radius: 4px; background-color: #4CAF50; color: white; font-weight: bold; }
+        button:hover { background-color: #45a049; }
+        .btn-secondary { background-color: #2196F3; }
+        .btn-secondary:hover { background-color: #0b7dda; }
+        .btn-warning { background-color: #FF9800; }
+        .btn-warning:hover { background-color: #e68a00; }
+        .btn-danger { background-color: #f44336; }
+        .btn-danger:hover { background-color: #d32f2f; }
+        
+        .status { font-weight: bold; margin-top: 10px; }
+
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; border-bottom: 2px solid #444; padding-bottom: 5px; flex-wrap: wrap; }
+        .tab-btn { background-color: #444; color: #ccc; padding: 8px 16px; font-size: 14px; border-radius: 5px 5px 0 0; }
+        .tab-btn.active { background-color: #2a2a2a; color: #fff; border: 2px solid #444; border-bottom: none; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .level-container { display: flex; gap: 15px; overflow-x: auto; padding-bottom: 10px; }
+        .level-col { background-color: #333; padding: 15px; border-radius: 5px; min-width: 180px; box-sizing: border-box; }
+        .level-col h4 { margin-top: 0; color: #4CAF50; border-bottom: 1px solid #555; padding-bottom: 5px; text-align: center; }
+
+        .input-group { margin-bottom: 10px; }
+        .input-group label { display: block; font-size: 0.85em; color: #aaa; margin-bottom: 3px; }
+        .input-group input, .input-group select { width: 100%; box-sizing: border-box; padding: 6px; background-color: #222; color: #fff; border: 1px solid #555; border-radius: 3px; }
+        .input-group input:disabled { background-color: #444; color: #777; cursor: not-allowed; }
+        
+        .changed { background-color: #4a4a15 !important; border-color: #ffeb3b !important; }
+        .req-input { border-left: 3px solid #FF9800 !important; }
+        .effect-input { border-left: 3px solid #9C27B0 !important; }
+        
+        .orig-value { font-size: 0.9em; color: #888; margin-left: 8px; font-weight: normal; }
+        .help-tip { cursor: help; color: #64B5F6; font-size: 0.9em; font-weight: bold; margin-left: 4px; border-bottom: 1px dotted #64B5F6; }
+
+        .skill-selector-container { margin-bottom: 15px; background-color: #333; padding: 10px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center;}
+        select { padding: 6px; background-color: #222; color: #fff; border: 1px solid #555; border-radius: 4px; font-size: 14px; min-width: 200px;}
+
+        .resistances-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; background-color: #333; padding: 20px; border-radius: 5px; margin-bottom: 15px;}
+        
+        .target-ui { display: flex; gap: 5px; margin-bottom: 5px; align-items: center; }
+        .pos-circle { width: 20px; height: 20px; border-radius: 50%; background-color: #222; border: 2px solid #777; cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 10px; color: #aaa; font-weight: bold; user-select: none; }
+        .pos-circle.active.launch { background-color: #e6c229; border-color: #fff; color: #000; }
+        .pos-circle.active.target-enemy { background-color: #f44336; border-color: #fff; color: #fff; }
+        .pos-circle.active.target-friendly { background-color: #4CAF50; border-color: #fff; color: #fff; }
+        .toggle-btn { font-size: 10px; padding: 2px 6px; border-radius: 3px; cursor: pointer; border: 1px solid #777; background: #222; color: #aaa; }
+        .toggle-btn.active { background: #2196F3; color: white; border-color: white; }
+
+        .calc-tools { background-color: #333; border: 1px solid #555; border-radius: 5px; padding: 15px; margin-bottom: 20px; }
+        .calc-tools h4 { margin-top: 0; color: #2196F3; border-bottom: 1px solid #444; padding-bottom: 5px; margin-bottom: 15px; }
+        .calc-modes { display: flex; gap: 20px; flex-wrap: wrap; }
+        .calc-mode-card { flex: 1; background-color: #2a2a2a; padding: 15px; border-radius: 5px; border-left: 3px solid #2196F3; min-width: 300px; }
+        .calc-mode-card h5 { margin: 0 0 10px 0; color: #fff; }
+        .calc-mode-card p { font-size: 0.85em; color: #aaa; margin: 0 0 10px 0; }
+        .calc-inputs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+        .calc-inputs label { font-size: 0.85em; color: #ccc; display: flex; align-items: center; gap: 5px; }
+        .calc-inputs input { width: 60px; padding: 4px; border: 1px solid #555; border-radius: 3px; background-color: #1a1a1a; color: #fff; }
+        
+        #rawTextArea { width: 100%; height: 400px; background-color: #111; color: #4CAF50; font-family: monospace; padding: 15px; box-sizing: border-box; border: 1px solid #555; border-radius: 5px; white-space: pre; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: #1e1e1e; padding: 20px; border-radius: 8px; width: 95%; max-width: 800px; max-height: 85vh; overflow-y: auto; border: 2px solid #9C27B0; box-shadow: 0 4px 20px rgba(0,0,0,0.8); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #555; padding-bottom: 10px; margin-bottom: 15px; position: sticky; top: 0; background: #1e1e1e; z-index: 10; }
+        .modal-header h3 { margin: 0; color: #E1BEE7; }
+        .close-modal { background: #555; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .close-modal:hover { background: #f44336; }
+        .effect-category { margin-bottom: 20px; background: #2a2a2a; padding: 15px; border-radius: 5px; }
+        .effect-category h5 { color: #4CAF50; margin: 0 0 10px 0; font-size: 15px; border-bottom: 1px solid #444; padding-bottom: 5px; }
+        .effect-row { display: flex; align-items: center; padding: 6px 4px; border-bottom: 1px solid #333; transition: 0.1s; }
+        .effect-row:hover { background-color: #333; }
+        .effect-label { width: 220px; display: flex; flex-direction: column; }
+        .effect-name { font-size: 13px; color: #ddd; font-weight: bold; }
+        .effect-jp { font-size: 11px; color: #888; }
+        .effect-btn-group { display: flex; flex-wrap: wrap; gap: 5px; }
+        .eff-btn { background: #111; color: #aaa; border: 1px solid #555; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: 0.1s; min-width: 50px; }
+        .eff-btn:hover { background: #444; border-color: #888; color: #fff; }
+        .eff-btn.active { background: #9C27B0; color: #fff; border-color: #E1BEE7; font-weight: bold; box-shadow: 0 0 8px rgba(156, 39, 176, 0.6); }
+
+        .top-bar-controls { display: flex; justify-content: space-between; align-items: flex-end; }
+    </style>
+</head>
+<body>
+
+    <h2>Darkest Dungeon ステータスエディタ</h2>
+
+    <div class="panel">
+        <div class="top-bar-controls">
+            <div>
+                <h3>1. ファイル読み込み</h3>
+                <input type="file" id="fileInput" accept=".darkest">
+                <div id="loadStatus" class="status"></div>
+            </div>
+            <div>
+                <button class="btn-warning" onclick="generateNewClass()">✨ 完全新規クラスを作成</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" id="editorPanel" style="display: none;">
+        
+        <div class="tabs" id="tabContainer">
+            <button class="tab-btn active" onclick="switchTab('armour')">防具 (Armour)</button>
+            <button class="tab-btn" onclick="switchTab('weapon')">武器 (Weapon)</button>
+            <button class="tab-btn" onclick="switchTab('skill')">コンバットスキル</button>
+            <button class="tab-btn" id="campTabBtn" style="display:none;" onclick="switchTab('camp')">キャンプ</button>
+            <button class="tab-btn" onclick="switchTab('resistances')">基本耐性・その他</button>
+            <button class="tab-btn" onclick="switchTab('preview')">プレビュー＆直接編集</button>
+        </div>
+
+        <div id="armourTab" class="tab-content active">
+            <div class="calc-tools">
+                <h4>⚙️ 自動計算ツール (防具)</h4>
+                <div class="calc-modes">
+                    <div class="calc-mode-card">
+                        <h5>① Level 1〜5 補完計算</h5>
+                        <button class="btn-secondary" onclick="interpolateLevels('armour')">補完を実行</button>
+                    </div>
+                    <div class="calc-mode-card">
+                        <h5>② カスタム上昇量で計算</h5>
+                        <div class="calc-inputs">
+                            <label>HP(割合+): <input type="number" id="scale_armour_hp" value="15">%</label>
+                            <label>回避(+): <input type="number" id="scale_armour_def" value="5"></label>
+                            <label>防御(+): <input type="number" id="scale_armour_prot" value="0"></label>
+                            <label>速度(+): <input type="number" id="scale_armour_spd" value="0" step="0.5"></label>
+                        </div>
+                        <button class="btn-secondary" onclick="scaleLevels('armour')">カスタム適用</button>
+                    </div>
+                </div>
+            </div>
+            <div class="level-container" id="armourContainer"></div>
+        </div>
+
+        <div id="weaponTab" class="tab-content">
+            <div class="calc-tools">
+                <h4>⚙️ 自動計算ツール (武器)</h4>
+                <div class="calc-modes">
+                    <div class="calc-mode-card">
+                        <h5>① Level 1〜5 補完計算</h5>
+                        <button class="btn-secondary" onclick="interpolateLevels('weapon')">補完を実行</button>
+                    </div>
+                    <div class="calc-mode-card">
+                        <h5>② カスタム上昇量で計算</h5>
+                        <div class="calc-inputs">
+                            <label>最小Dmg(+): <input type="number" id="scale_weapon_minDmg" value="1"></label>
+                            <label>最大Dmg(+): <input type="number" id="scale_weapon_maxDmg" value="2"></label>
+                            <label>Crit(+): <input type="number" id="scale_weapon_crit" value="1.0" step="0.5">%</label>
+                            <label>速度(+): <input type="number" id="scale_weapon_spd" value="0.5" step="0.5"></label>
+                        </div>
+                        <button class="btn-secondary" onclick="scaleLevels('weapon')">カスタム適用</button>
+                    </div>
+                </div>
+            </div>
+            <div class="level-container" id="weaponContainer"></div>
+        </div>
+
+        <div id="skillTab" class="tab-content">
+            <div class="skill-selector-container">
+                <div>
+                    <label style="color: #aaa; margin-right: 10px;">編集するスキル:</label>
+                    <select id="skillSelector" onchange="renderSkillUI()"></select>
+                </div>
+                <div>
+                    <button class="btn-warning" onclick="cloneCurrentSkill()">📋 現在のスキルを複製 (追加)</button>
+                    <button class="btn-danger" style="margin-left:10px;" onclick="resetTab('skill')">↺ リセット</button>
+                </div>
+            </div>
+            <div class="level-container" id="skillContainer"></div>
+        </div>
+
+        <div id="resistancesTab" class="tab-content">
+            <h4 style="color:#4CAF50; border-bottom:1px solid #555;">システム設定 <span class="help-tip" title="スキルの装備数や雇用時の状態を決定します">[?]</span></h4>
+            <div class="resistances-grid">
+                <div class="input-group">
+                    <label>装備可能スキル数 <span class="orig-value" id="orig_misc_skill_max"></span></label>
+                    <input type="number" id="misc_skill_max" oninput="markChanged(this)">
+                </div>
+                <div class="input-group">
+                    <label>デスドア時バフ(Buffs ID) <span class="orig-value" id="orig_misc_dd_buffs"></span></label>
+                    <input type="text" id="misc_dd_buffs" oninput="markChanged(this)">
+                </div>
+                <div class="input-group">
+                    <label>初期 奇癖数(最低) <span class="orig-value" id="orig_misc_gen_pmin"></span></label>
+                    <input type="number" id="misc_gen_pmin" oninput="markChanged(this)">
+                </div>
+                <div class="input-group">
+                    <label>初期 奇癖数(最大) <span class="orig-value" id="orig_misc_gen_pmax"></span></label>
+                    <input type="number" id="misc_gen_pmax" oninput="markChanged(this)">
+                </div>
+            </div>
+
+            <h4 style="color:#4CAF50; border-bottom:1px solid #555;">基本耐性 (Resistances) <span class="help-tip" title="キャラクターが持つ状態異常への基本耐性">[?]</span></h4>
+            <div class="resistances-grid" id="resistancesContainer"></div>
+            
+            <h4 style="color:#4CAF50; border-bottom:1px solid #555;">クラス属性 (Tags)</h4>
+            <div class="input-group" style="background:#333; padding:15px; border-radius:5px;">
+                <label>タグ (カンマ区切り) <span class="orig-value" id="orig_misc_tags"></span></label>
+                <input type="text" id="misc_tags" oninput="markChanged(this)">
+            </div>
+
+            <h4 style="color:#4CAF50; border-bottom:1px solid #555;">移動 (Move Skill)</h4>
+            <div class="input-group" style="background:#333; padding:15px; border-radius:5px; display:flex; gap:10px;">
+                <div><label>後退 <span class="orig-value" id="orig_misc_move_back"></span></label><input type="number" id="misc_move_back" oninput="markChanged(this)"></div>
+                <div><label>前進 <span class="orig-value" id="orig_misc_move_fwd"></span></label><input type="number" id="misc_move_fwd" oninput="markChanged(this)"></div>
+            </div>
+        </div>
+
+        <div id="campTab" class="tab-content">
+            <div class="skill-selector-container">
+                <div>
+                    <label style="color: #aaa; margin-right: 10px;">編集するキャンプスキル:</label>
+                    <select id="campSelector" onchange="renderCampUI()"></select>
+                </div>
+                <button class="btn-danger" onclick="resetTab('camp')">↺ リセット</button>
+            </div>
+            <div class="level-container" id="campContainer"></div>
+        </div>
+
+        <div id="previewTab" class="tab-content">
+            <div style="margin-bottom: 10px; display: flex; justify-content: space-between;">
+                <button class="btn-secondary" onclick="updatePreview()">🔄 UIの変更をプレビューに反映</button>
+                <span style="color:#aaa; font-size:12px; align-self:flex-end;">※保存直前にここで直接テキストを編集することも可能です。</span>
+            </div>
+            <textarea id="rawTextArea" wrap="off"></textarea>
+        </div>
+
+        <hr style="border-color: #444; margin: 20px 0;">
+        <h3>3. ファイル保存</h3>
+        <button onclick="downloadFile()" style="font-size: 16px; padding: 10px 20px;" id="saveBtn">💾 MODファイルをダウンロード / 保存</button>
+    </div>
+
+    <div class="modal-overlay" id="effectModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h3>📋 追加効果 (Effects) の設定</h3>
+                </div>
+                <button class="close-modal" onclick="closeEffectModal()">完了 (閉じる)</button>
+            </div>
+            <div id="effectModalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        let originalLines = []; 
+        let parsedData = {};
+        let originalFileName = ""; 
+        let isElectron = typeof require !== 'undefined'; // Electron環境かどうかの判定
+
+        // ==========================================
+        // 辞書とモーダル
+        // ==========================================
+        let currentEffectInputId = null;
+        const effectDictionary = {
+            "🩸 状態異常 (DoT・行動阻害)": [
+                { base: "Stun", jp: "気絶させる (行動不可)" }, { base: "Bleed", jp: "出血状態にする" }, { base: "Strong Bleed", jp: "大出血状態にする" }, { base: "Blight", jp: "毒状態にする" }, { base: "Strong Blight", jp: "猛毒状態にする" }
+            ],
+            "💀 特攻 (Killer / Slayer)": [
+                { base: "Unholy Killer", jp: "アンデッド(Unholy)特攻" }, { base: "Eldritch Killer", jp: "異形(Eldritch)特攻" }, { base: "Beast Killer", jp: "獣(Beast)特攻" }, { base: "Man Slayer", jp: "人間(Human)特攻" }
+            ],
+            "🛡️ 弱体化 (Debuff / 敵対象)": [
+                { base: "Debuff Dodge", jp: "回避率ダウン" }, { base: "Debuff ACC", jp: "命中率ダウン" }, { base: "Debuff DMG", jp: "与ダメージダウン" }, { base: "Debuff SPD", jp: "速度ダウン" }
+            ],
+            "⚔️ 強化 (Buff / 味方対象)": [
+                { base: "Buff Dodge", jp: "回避率アップ" }, { base: "Buff ACC", jp: "命中率アップ" }, { base: "Buff DMG", jp: "与ダメージアップ" }, { base: "Buff SPD", jp: "速度アップ" }, { base: "Buff PROT", jp: "防御アップ" }
+            ],
+            "🦶 強制移動 (Move)": [
+                { base: "Pull 1", jp: "1マス前に引き寄せる", noLevel: true }, { base: "Pull 2", jp: "2マス前に引き寄せる", noLevel: true }, { base: "Push 1", jp: "1マス後ろに押し下げる", noLevel: true }, { base: "Push 2", jp: "2マス後ろに押し下げる", noLevel: true }
+            ],
+            "🎯 その他": [
+                { base: "Mark Target", jp: "マーク(標的)を付与", noLevel: true }, { base: "Clear Mark", jp: "マークを解除", noLevel: true }, { base: "Heal Stress", jp: "ストレス回復" }
+            ]
+        };
+
+        function openEffectModal(inputId) {
+            currentEffectInputId = inputId;
+            const currentVal = document.getElementById(inputId).value; 
+            const cleanEffects = (currentVal.match(/"[^"]+"/g) || []).map(e => e.replace(/"/g, ''));
+            renderEffectModalButtons(cleanEffects);
+            document.getElementById('effectModal').style.display = 'flex';
+        }
+        function closeEffectModal() { document.getElementById('effectModal').style.display = 'none'; }
+        
+        function toggleEffectFromModal(effectName) {
+            const inputEl = document.getElementById(currentEffectInputId);
+            let cleanEffects = (inputEl.value.match(/"[^"]+"/g) || []).map(e => e.replace(/"/g, ''));
+            if (cleanEffects.includes(effectName)) cleanEffects = cleanEffects.filter(e => e !== effectName);
+            else cleanEffects.push(effectName);
+
+            inputEl.value = cleanEffects.map(e => `"${e}"`).join(' ');
+            markChanged(inputEl); 
+            renderEffectModalButtons(cleanEffects);
+        }
+
+        function renderEffectModalButtons(activeEffects) {
+            let html = '';
+            for (const [category, items] of Object.entries(effectDictionary)) {
+                html += `<div class="effect-category"><h5>${category}</h5>`;
+                items.forEach(item => {
+                    html += `<div class="effect-row"><div class="effect-label"><span class="effect-name">${item.base}</span><span class="effect-jp">${item.jp}</span></div><div class="effect-btn-group">`;
+                    if (item.noLevel) {
+                        html += `<button class="eff-btn ${activeEffects.includes(item.base) ? 'active' : ''}" onclick="toggleEffectFromModal('${item.base}')">ON / OFF</button>`;
+                    } else {
+                        for (let l = 1; l <= 5; l++) html += `<button class="eff-btn ${activeEffects.includes(`${item.base} ${l}`) ? 'active' : ''}" onclick="toggleEffectFromModal('${item.base} ${l}')">Lv.${l}</button>`;
+                    }
+                    html += `</div></div>`;
+                });
+                html += `</div>`;
+            }
+            document.getElementById('effectModalBody').innerHTML = html;
+        }
+
+        // ==========================================
+        // 初期化・自動保存
+        // ==========================================
+        window.onload = function() {
+            createLevelInputs('armour', 'armourContainer');
+            createLevelInputs('weapon', 'weaponContainer');
+            createResistancesInputs();
+
+            if (isElectron) {
+                document.getElementById('saveBtn').innerText = "💾 PCに直接保存 (Electron)";
+            }
+
+            // Auto-saveの復元
+            const saved = localStorage.getItem('ddEditorAutoSave');
+            if (saved) {
+                if(confirm("前回の未保存データが見つかりました。\n作業の続きから復元しますか？")) {
+                    const data = JSON.parse(saved);
+                    originalFileName = data.fileName;
+                    loadFromText(data.text);
+                    document.getElementById('loadStatus').innerText = `${originalFileName} を自動保存から復元しました！`;
+                    document.getElementById('loadStatus').style.color = "#4CAF50";
+                } else {
+                    localStorage.removeItem('ddEditorAutoSave');
+                }
+            }
+        };
+
+        function saveToLocal() {
+            if(!originalFileName) return;
+            localStorage.setItem('ddEditorAutoSave', JSON.stringify({
+                fileName: originalFileName,
+                text: buildFinalText()
+            }));
+        }
+
+        // ==========================================
+        // UI操作・差分表示
+        // ==========================================
+        function updateDiffDisplay(element) {
+            if (!element.id) return;
+            const origSpan = document.getElementById('orig_' + element.id);
+            if (!origSpan) return;
+            const origVal = element.getAttribute('data-original');
+            if (origVal === null) return;
+            let displayVal = origVal === "" ? "なし" : origVal;
+
+            if (element.value !== origVal) {
+                if (element.type === 'number' && origVal !== "") {
+                    const diff = parseFloat(element.value) - parseFloat(origVal);
+                    if(!isNaN(diff) && element.value !== "") {
+                        const cleanDiff = Math.round(diff * 10) / 10; 
+                        const diffStr = cleanDiff > 0 ? `<span style="color:#4CAF50;">(+${cleanDiff})</span>` : (cleanDiff < 0 ? `<span style="color:#f44336;">(${cleanDiff})</span>` : "");
+                        origSpan.innerHTML = `(基本: ${displayVal}) ${diffStr}`;
+                    } else origSpan.innerHTML = `(基本: ${displayVal})`;
+                } else origSpan.innerHTML = `(基本: ${displayVal}) <span style="color:#FF9800;">(変更あり)</span>`;
+            } else origSpan.innerHTML = `(基本: ${displayVal})`;
+        }
+
+        function markChanged(element) {
+            if (element.value !== element.getAttribute('data-original')) element.classList.add('changed');
+            else element.classList.remove('changed');
+            
+            updateDiffDisplay(element);
+            if(element.dataset.skillid) updateSkillData(element.dataset.skillid, element.dataset.level, element.dataset.field, element.value);
+            if(element.dataset.campid) parsedData.camp[element.dataset.campid].cost = element.value;
+            
+            saveToLocal(); // 入力ごとに自動保存
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabName + 'Tab').classList.add('active');
+            event.target.classList.add('active');
+            if(tabName === 'preview') updatePreview();
+        }
+
+        // ==========================================
+        // 新規クラス作成 ＆ スキル複製
+        // ==========================================
+        function generateNewClass() {
+            if(!originalFileName) return alert("まずはベースとなるクラスファイルを読み込んでください。");
+            const oldId = originalFileName.split('.')[0];
+            const newId = prompt(`現在のクラス「${oldId}」をベースに完全新規クラスを作成します。\n新しいクラス名（英数字・アンダースコア）を入力してください\n例: custom_knight`);
+            if(!newId) return;
+
+            let currentText = buildFinalText();
+            const regex = new RegExp(oldId + "_", "g"); // 例: crusader_ を custom_knight_ に全置換
+            let newText = currentText.replace(regex, newId + "_");
+            
+            originalFileName = newId + ".info.darkest";
+            loadFromText(newText);
+            saveToLocal();
+            document.getElementById('loadStatus').innerText = `${originalFileName} としてテンプレートを生成しました！`;
+            alert(`新規クラス「${newId}」のテンプレートを生成しました！\nこのままステータスの調整を続けられます。`);
+        }
+
+        function cloneCurrentSkill() {
+            const currentId = document.getElementById('skillSelector').value;
+            if(!currentId) return alert("スキルが選択されていません");
+            const newId = prompt(`「${currentId}」を複製します。\n新しいスキルIDを入力してください\n(例: ${currentId}_custom)`);
+            if(!newId) return;
+            if(parsedData.skills[newId]) return alert("そのIDは既に存在します");
+
+            let newLines = [];
+            parsedData.skills[currentId].forEach(skill => {
+                if(!skill) return;
+                let newLine = skill.originalLine.replace(`.id "${currentId}"`, `.id "${newId}"`);
+                newLines.push(newLine);
+            });
+
+            // 既存のスキルの最後に挿入
+            let lastSkillIndex = 0;
+            parsedData.skills[currentId].forEach(skill => { if(skill) lastSkillIndex = Math.max(lastSkillIndex, skill.lineIndex); });
+            originalLines.splice(lastSkillIndex + 1, 0, ...newLines);
+            
+            loadFromText(originalLines.join('\n'));
+            document.getElementById('skillSelector').value = newId;
+            renderSkillUI();
+            saveToLocal();
+            alert(`スキル「${newId}」を追加しました！`);
+        }
+
+        // ==========================================
+        // オートスケール・UI構築・データ解析
+        // ==========================================
+        function interpolateLevels(type) {
+            const fields = type === 'armour' ? ['hp', 'def', 'prot', 'spd'] : ['minDmg', 'maxDmg', 'crit', 'spd'];
+            fields.forEach(f => {
+                const val1 = parseFloat(document.getElementById(`${type}_${f}_0`).value) || 0;
+                const val5 = parseFloat(document.getElementById(`${type}_${f}_4`).value) || 0;
+                const step = (val5 - val1) / 4; 
+                for (let i = 1; i <= 3; i++) {
+                    let newVal = val1 + (step * i);
+                    if (f === 'crit') newVal = parseFloat(newVal.toFixed(1));
+                    else newVal = Math.round(newVal);
+                    const el = document.getElementById(`${type}_${f}_${i}`);
+                    el.value = newVal;
+                    markChanged(el); 
+                }
+            });
+        }
+
+        function scaleLevels(type) {
+            if (type === 'armour') {
+                const hpRate = parseFloat(document.getElementById('scale_armour_hp').value) / 100 || 0;
+                const defStep = parseFloat(document.getElementById('scale_armour_def').value) || 0;
+                const protStep = parseFloat(document.getElementById('scale_armour_prot').value) || 0;
+                const spdStep = parseFloat(document.getElementById('scale_armour_spd').value) || 0;
+                const hp1 = parseFloat(document.getElementById('armour_hp_0').value) || 0;
+                const def1 = parseFloat(document.getElementById('armour_def_0').value) || 0;
+                const prot1 = parseFloat(document.getElementById('armour_prot_0').value) || 0;
+                const spd1 = parseFloat(document.getElementById('armour_spd_0').value) || 0;
+
+                for (let i = 1; i < 5; i++) {
+                    document.getElementById(`armour_hp_${i}`).value = Math.round(hp1 * (1 + hpRate * i));
+                    document.getElementById(`armour_def_${i}`).value = def1 + (defStep * i);
+                    document.getElementById(`armour_prot_${i}`).value = prot1 + (protStep * i);
+                    document.getElementById(`armour_spd_${i}`).value = Math.floor(spd1 + (spdStep * i));
+                    ['hp', 'def', 'prot', 'spd'].forEach(f => markChanged(document.getElementById(`armour_${f}_${i}`)));
+                }
+            } else if (type === 'weapon') {
+                const minStep = parseFloat(document.getElementById('scale_weapon_minDmg').value) || 0;
+                const maxStep = parseFloat(document.getElementById('scale_weapon_maxDmg').value) || 0;
+                const critStep = parseFloat(document.getElementById('scale_weapon_crit').value) || 0;
+                const spdStep = parseFloat(document.getElementById('scale_weapon_spd').value) || 0;
+                const min1 = parseFloat(document.getElementById('weapon_minDmg_0').value) || 0;
+                const max1 = parseFloat(document.getElementById('weapon_maxDmg_0').value) || 0;
+                const crit1 = parseFloat(document.getElementById('weapon_crit_0').value) || 0;
+                const spd1 = parseFloat(document.getElementById('weapon_spd_0').value) || 0;
+
+                for (let i = 1; i < 5; i++) {
+                    document.getElementById(`weapon_minDmg_${i}`).value = Math.round(min1 + (minStep * i));
+                    document.getElementById(`weapon_maxDmg_${i}`).value = Math.round(max1 + (maxStep * i));
+                    document.getElementById(`weapon_crit_${i}`).value = parseFloat((crit1 + (critStep * i)).toFixed(1));
+                    document.getElementById(`weapon_spd_${i}`).value = Math.floor(spd1 + (spdStep * i));
+                    ['minDmg', 'maxDmg', 'crit', 'spd'].forEach(f => markChanged(document.getElementById(`weapon_${f}_${i}`)));
+                }
+            }
+        }
+
+        function createLevelInputs(type, containerId) {
+            const container = document.getElementById(containerId);
+            let html = '';
+            for (let i = 0; i < 5; i++) {
+                html += `<div class="level-col"><h4>Level ${i + 1}</h4>`;
+                if (type === 'armour') {
+                    html += buildInputGroup(`armour_hp_${i}`, 'HP', 'number') +
+                            buildInputGroup(`armour_def_${i}`, '回避 (Dodge) %', 'number') +
+                            buildInputGroup(`armour_prot_${i}`, '防御 (Prot) %', 'number') +
+                            buildInputGroup(`armour_spd_${i}`, '速度 (Speed)', 'number');
+                } else if (type === 'weapon') {
+                    html += buildInputGroup(`weapon_minDmg_${i}`, '最小ダメージ', 'number') +
+                            buildInputGroup(`weapon_maxDmg_${i}`, '最大ダメージ', 'number') +
+                            buildInputGroup(`weapon_crit_${i}`, 'クリティカル (Crit) %', 'number', '0.1') +
+                            buildInputGroup(`weapon_spd_${i}`, '速度 (Speed)', 'number');
+                }
+                const reqId = `${type}_req_${i}`;
+                html += `<div class="input-group"><label>施設要件(Req) <span class="orig-value" id="orig_${reqId}"></span></label><input type="number" id="${reqId}" class="req-input" oninput="markChanged(this)"></div></div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function buildInputGroup(id, label, type, step="") {
+            return `<div class="input-group"><label>${label} <span class="orig-value" id="orig_${id}"></span></label><input type="${type}" id="${id}" ${step ? `step="${step}"` : ''} oninput="markChanged(this)"></div>`;
+        }
+
+        function createResistancesInputs() {
+            const container = document.getElementById('resistancesContainer');
+            const resists = [{ id: "stun", label: "気絶 (Stun) %" }, { id: "poison", label: "毒 (Blight) %" }, { id: "bleed", label: "出血 (Bleed) %" }, { id: "disease", label: "病気 (Disease) %" }, { id: "move", label: "移動 (Move) %" }, { id: "debuff", label: "弱体化 (Debuff) %" }, { id: "death_blow", label: "デスブロウ %" }, { id: "trap", label: "罠 (Trap) %" }];
+            let html = '';
+            resists.forEach(r => { html += `<div class="input-group"><label>${r.label} <span class="orig-value" id="orig_res_${r.id}"></span></label><input type="number" id="res_${r.id}" oninput="markChanged(this)"></div>`; });
+            container.innerHTML = html;
+        }
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            originalFileName = file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                loadFromText(e.target.result);
+                document.getElementById('loadStatus').innerText = `${file.name} を読み込みました！`;
+                document.getElementById('loadStatus').style.color = "#4CAF50";
+                saveToLocal(); // 初回ロード時も保存
+            };
+            reader.readAsText(file);
+        });
+
+        // 共通ロード関数 (ファイル読み込み、復元、新規テンプレート作成で使用)
+        function loadFromText(text) {
+            originalLines = text.split(/\r?\n/);
+            parsedData = { armour: [], weapon: [], skills: {}, resistances: {}, tags: { lines: [], values: [] }, move: {}, camp: {}, skillSelection: {}, deathsDoor: {}, generation: {} };
+            
+            for (let i = 0; i < originalLines.length; i++) {
+                const line = originalLines[i].trim();
+                if (line.startsWith('armour:')) parseLineData(line, i, 'armour');
+                else if (line.startsWith('weapon:')) parseLineData(line, i, 'weapon');
+                else if (line.startsWith('combat_skill:')) parseSkillLine(line, i);
+                else if (line.startsWith('resistances:')) parseResistancesLine(line, i);
+                else if (line.startsWith('tag:')) parseTagLine(line, i);
+                else if (line.startsWith('combat_move_skill:')) parseMoveLine(line, i);
+                else if (line.startsWith('camping_skill:')) parseCampLine(line, i);
+                else if (line.startsWith('skill_selection:')) parseMiscLine(line, i, 'skillSelection');
+                else if (line.startsWith('deaths_door:')) parseMiscLine(line, i, 'deathsDoor');
+                else if (line.startsWith('generation:')) parseMiscLine(line, i, 'generation');
+            }
+
+            populateUI(); 
+            
+            const skillSel = document.getElementById('skillSelector');
+            skillSel.innerHTML = '';
+            for (let id in parsedData.skills) skillSel.innerHTML += `<option value="${id}">${id}</option>`;
+            if (Object.keys(parsedData.skills).length > 0) renderSkillUI();
+
+            const campSel = document.getElementById('campSelector');
+            campSel.innerHTML = '';
+            if (Object.keys(parsedData.camp).length > 0) {
+                document.getElementById('campTabBtn').style.display = 'block';
+                for (let id in parsedData.camp) campSel.innerHTML += `<option value="${id}">${id}</option>`;
+                renderCampUI();
+            } else {
+                document.getElementById('campTabBtn').style.display = 'none';
+            }
+
+            document.getElementById('editorPanel').style.display = 'block';
+        }
+
+        function parseLineData(line, index, type) {
+            const nameMatch = line.match(/\.name "([^"]+)"/);
+            if (!nameMatch) return;
+            const levelMatch = nameMatch[1].match(/_(\d+)$/);
+            if (!levelMatch) return;
+            const level = parseInt(levelMatch[1]);
+            let dataObj = { lineIndex: index, name: nameMatch[1], level: level };
+            dataObj.req = line.match(/\.upgradeRequirementCode (\d+)/) ? line.match(/\.upgradeRequirementCode (\d+)/)[1] : "";
+
+            if (type === 'armour') {
+                dataObj.def = line.match(/\.def (\d+)%/) ? line.match(/\.def (\d+)%/)[1] : 0;
+                dataObj.prot = line.match(/\.prot (\d+)/) ? line.match(/\.prot (\d+)/)[1] : 0;
+                dataObj.hp = line.match(/\.hp (\d+)/) ? line.match(/\.hp (\d+)/)[1] : 0;
+                dataObj.spd = line.match(/\.spd (-?\d+)/) ? line.match(/\.spd (-?\d+)/)[1] : 0;
+            } else {
+                const dmgMatch = line.match(/\.dmg (\d+) (\d+)/);
+                dataObj.minDmg = dmgMatch ? dmgMatch[1] : 0;
+                dataObj.maxDmg = dmgMatch ? dmgMatch[2] : 0;
+                dataObj.crit = line.match(/\.crit (-?\d+(\.\d+)?)%/) ? line.match(/\.crit (-?\d+(\.\d+)?)%/)[1] : 0;
+                dataObj.spd = line.match(/\.spd (-?\d+)/) ? line.match(/\.spd (-?\d+)/)[1] : 0;
+            }
+            parsedData[type][level] = dataObj;
+        }
+
+        function parseSkillLine(line, index) {
+            const idMatch = line.match(/\.id "([^"]+)"/);
+            const levelMatch = line.match(/\.level (\d+)/);
+            if (!idMatch || !levelMatch) return;
+            const id = idMatch[1], level = parseInt(levelMatch[1]);
+            if (!parsedData.skills[id]) parsedData.skills[id] = [];
+
+            let skill = { lineIndex: index, id: id, level: level, originalLine: line };
+            skill.atk = line.match(/\.atk (-?\d+)%/) ? line.match(/\.atk (-?\d+)%/)[1] : "";
+            skill.dmg = line.match(/\.dmg (-?\d+)%/) ? line.match(/\.dmg (-?\d+)%/)[1] : "";
+            skill.crit = line.match(/\.crit (-?\d+(\.\d+)?)%/) ? line.match(/\.crit (-?\d+(\.\d+)?)%/)[1] : "";
+            const healMatch = line.match(/\.heal (\d+) (\d+)/);
+            skill.healMin = healMatch ? healMatch[1] : "";
+            skill.healMax = healMatch ? healMatch[2] : "";
+            skill.launch = line.match(/\.launch ([~@\d]+)/) ? line.match(/\.launch ([~@\d]+)/)[1] : "";
+            skill.target = line.match(/\.target\s+([~@\d]+)/) ? line.match(/\.target\s+([~@\d]+)/)[1] : "";
+            
+            const effectMatch = line.match(/\.effect\s+((?:"[^"]+"\s*)+)/);
+            if (effectMatch) {
+                skill.originalEffectStr = effectMatch[0].trim();
+                skill.effect = effectMatch[1].trim(); 
+            } else {
+                skill.originalEffectStr = "";
+                skill.effect = "";
+            }
+            parsedData.skills[id][level] = skill;
+        }
+
+        function parseResistancesLine(line, index) {
+            parsedData.resistances = { lineIndex: index };
+            ['stun', 'poison', 'bleed', 'disease', 'move', 'debuff', 'death_blow', 'trap'].forEach(t => {
+                const match = line.match(new RegExp(`\\.${t}\\s+(\\d+)%`));
+                parsedData.resistances[t] = match ? match[1] : 0;
+            });
+        }
+        function parseTagLine(line, index) {
+            const match = line.match(/\.id "([^"]+)"/);
+            if (match) { parsedData.tags.lines.push(index); parsedData.tags.values.push(match[1]); }
+        }
+        function parseMoveLine(line, index) {
+            const match = line.match(/\.move (\d+) (\d+)/);
+            if (match) parsedData.move = { lineIndex: index, back: match[1], fwd: match[2] };
+        }
+        function parseCampLine(line, index) {
+            const idMatch = line.match(/\.id "([^"]+)"/);
+            if(idMatch) {
+                const costMatch = line.match(/\.cost (\d+)/);
+                parsedData.camp[idMatch[1]] = { lineIndex: index, id: idMatch[1], cost: costMatch ? costMatch[1] : 0, originalLine: line };
+            }
+        }
+        function parseMiscLine(line, index, type) {
+            parsedData[type] = { lineIndex: index, originalLine: line };
+            if (type === 'skillSelection') {
+                let m = line.match(/\.number_of_selected_combat_skills_max (\d+)/);
+                if(m) parsedData[type].max = m[1];
+            } else if (type === 'deathsDoor') {
+                let m = line.match(/\.buffs (.*?)\s+\.recovery_buffs/);
+                if(m) parsedData[type].buffs = m[1].trim();
+            } else if (type === 'generation') {
+                let pMin = line.match(/\.number_of_positive_quirks_min (\d+)/);
+                let pMax = line.match(/\.number_of_positive_quirks_max (\d+)/);
+                if(pMin) parsedData[type].pMin = pMin[1];
+                if(pMax) parsedData[type].pMax = pMax[1];
+            }
+        }
+
+        function setAndRecord(id, value) {
+            const el = document.getElementById(id);
+            if (el && value !== undefined) {
+                el.value = value;
+                el.setAttribute('data-original', value);
+                el.classList.remove('changed');
+                updateDiffDisplay(el); 
+            }
+        }
+
+        function populateUI() {
+            ['armour', 'weapon'].forEach(type => {
+                parsedData[type].forEach(item => {
+                    if (!item) return;
+                    let lv = item.level;
+                    if(type === 'armour') {
+                        setAndRecord(`armour_hp_${lv}`, item.hp);
+                        setAndRecord(`armour_def_${lv}`, item.def);
+                        setAndRecord(`armour_prot_${lv}`, item.prot);
+                        setAndRecord(`armour_spd_${lv}`, item.spd);
+                    } else {
+                        setAndRecord(`weapon_minDmg_${lv}`, item.minDmg);
+                        setAndRecord(`weapon_maxDmg_${lv}`, item.maxDmg);
+                        setAndRecord(`weapon_crit_${lv}`, item.crit);
+                        setAndRecord(`weapon_spd_${lv}`, item.spd);
+                    }
+                    setAndRecord(`${type}_req_${lv}`, item.req);
+                });
+            });
+
+            if (parsedData.resistances.lineIndex !== undefined) {
+                ['stun', 'poison', 'bleed', 'disease', 'move', 'debuff', 'death_blow', 'trap'].forEach(t => setAndRecord(`res_${t}`, parsedData.resistances[t]));
+            }
+
+            setAndRecord('misc_tags', parsedData.tags.values.join(', '));
+            if(parsedData.move.lineIndex !== undefined) {
+                setAndRecord('misc_move_back', parsedData.move.back);
+                setAndRecord('misc_move_fwd', parsedData.move.fwd);
+            }
+            if(parsedData.skillSelection.lineIndex !== undefined) setAndRecord('misc_skill_max', parsedData.skillSelection.max);
+            if(parsedData.deathsDoor.lineIndex !== undefined) setAndRecord('misc_dd_buffs', parsedData.deathsDoor.buffs);
+            if(parsedData.generation.lineIndex !== undefined) {
+                setAndRecord('misc_gen_pmin', parsedData.generation.pMin);
+                setAndRecord('misc_gen_pmax', parsedData.generation.pMax);
+            }
+        }
+
+        function createVisualTargetUI(type, value, skillId, level) {
+            if (value === "") return `<input type="hidden" id="skill_${type}_${level}" value="">`;
+
+            let isAoE = value.includes('~'), isFriendly = value.includes('@');
+            let ranks = value.replace(/[~@]/g, '');
+            const hiddenId = `skill_${type}_${level}`;
+            let html = `<div class="input-group">
+                          <label>${type === 'launch' ? '発動位置 (Launch)' : '対象 (Target)'} <span class="orig-value" id="orig_${hiddenId}">(基本: ${value === "" ? "なし" : value})</span></label>
+                          <input type="hidden" id="${hiddenId}" value="${value}" data-skillid="${skillId}" data-level="${level}" data-field="${type}" data-original="${value}">
+                          <div class="target-ui" id="ui_${type}_${level}">`;
+            
+            if (type === 'launch') {
+                [4, 3, 2, 1].forEach(r => { html += `<div class="pos-circle ${ranks.includes(r.toString()) ? 'active launch' : ''}" onclick="togglePos(this, ${r}, '${type}', ${level})">${r}</div>`; });
+            } else {
+                [1, 2, 3, 4].forEach(r => { html += `<div class="pos-circle ${ranks.includes(r.toString()) ? (isFriendly ? 'active target-friendly' : 'active target-enemy') : ''}" onclick="togglePos(this, ${r}, '${type}', ${level})">${r}</div>`; });
+                html += `<div class="toggle-btn ${isAoE ? 'active' : ''}" style="margin-left:5px;" onclick="toggleAoE(this, ${level})">AoE (~)</div>`;
+                html += `<div class="toggle-btn ${isFriendly ? 'active' : ''}" onclick="toggleFriendly(this, ${level})">味方 (@)</div>`;
+            }
+            html += `</div></div>`;
+            return html;
+        }
+
+        window.togglePos = function(el, rank, type, level) {
+            const isFriendly = document.getElementById(`ui_target_${level}`)?.querySelector('.toggle-btn:nth-child(6)')?.classList.contains('active');
+            if (el.classList.contains('active')) el.classList.remove('active', 'launch', 'target-enemy', 'target-friendly');
+            else el.classList.add('active', type === 'launch' ? 'launch' : (isFriendly ? 'target-friendly' : 'target-enemy'));
+            rebuildTargetValue(type, level);
+        }
+        window.toggleAoE = function(el, level) { el.classList.toggle('active'); rebuildTargetValue('target', level); }
+        window.toggleFriendly = function(el, level) {
+            el.classList.toggle('active');
+            const circles = el.parentElement.querySelectorAll('.pos-circle.active');
+            circles.forEach(c => { c.classList.remove('target-enemy', 'target-friendly'); c.classList.add(el.classList.contains('active') ? 'target-friendly' : 'target-enemy'); });
+            rebuildTargetValue('target', level);
+        }
+        function rebuildTargetValue(type, level) {
+            const ui = document.getElementById(`ui_${type}_${level}`);
+            let ranks = [];
+            ui.querySelectorAll('.pos-circle').forEach(c => { if(c.classList.contains('active')) ranks.push(c.innerText); });
+            let val = "";
+            if (type === 'launch') val = ranks.join('');
+            else {
+                if (ui.querySelector('.toggle-btn:nth-child(5)').classList.contains('active')) val += "~";
+                if (ui.querySelector('.toggle-btn:nth-child(6)').classList.contains('active')) val += "@";
+                val += ranks.join('');
+            }
+            const hiddenInput = document.getElementById(`skill_${type}_${level}`);
+            hiddenInput.value = val;
+            markChanged(hiddenInput);
+        }
+        function updateVisualTargetUI(hiddenInput) {
+            const val = hiddenInput.value, parts = hiddenInput.id.split('_'), type = parts[1], level = parts[2];
+            const ui = document.getElementById(`ui_${type}_${level}`);
+            if(!ui) return;
+            let isAoE = val.includes('~'), isFriendly = val.includes('@'), ranks = val.replace(/[~@]/g, '');
+            ui.querySelectorAll('.pos-circle').forEach(c => {
+                c.classList.remove('active', 'launch', 'target-enemy', 'target-friendly');
+                if (ranks.includes(c.innerText)) c.classList.add('active', type === 'launch' ? 'launch' : (isFriendly ? 'target-friendly' : 'target-enemy'));
+            });
+            if (type === 'target') {
+                ui.querySelector('.toggle-btn:nth-child(5)').classList.toggle('active', isAoE);
+                ui.querySelector('.toggle-btn:nth-child(6)').classList.toggle('active', isFriendly);
+            }
+        }
+
+        function renderSkillUI() {
+            const skillId = document.getElementById('skillSelector').value;
+            const container = document.getElementById('skillContainer');
+            const skills = parsedData.skills[skillId];
+            let html = '';
+            for (let i = 0; i < 5; i++) {
+                const skill = skills[i];
+                if (!skill) continue;
+                html += `<div class="level-col"><h4>Level ${i + 1}</h4>`;
+                html += createSkillInput("命中 (Atk) %", skill.atk, "atk", skillId, i, "number");
+                html += createSkillInput("ダメージ補正 (Dmg) %", skill.dmg, "dmg", skillId, i, "number");
+                html += createSkillInput("クリティカル補正 %", skill.crit, "crit", skillId, i, "number", "0.1");
+                html += createSkillInput("最小回復", skill.healMin, "healMin", skillId, i, "number");
+                html += createSkillInput("最大回復", skill.healMax, "healMax", skillId, i, "number");
+                html += createVisualTargetUI('launch', skill.launch, skillId, i);
+                html += createVisualTargetUI('target', skill.target, skillId, i);
+                const effVal = skill.effect, effId = `skill_effect_${i}`;
+                html += `<div class="input-group">
+                            <label>追加効果 (Effects) <span class="orig-value" id="orig_${effId}">(基本: ${effVal === "" ? "なし" : effVal})</span></label>
+                            <div style="display: flex; gap: 5px;">
+                                <input type="text" id="${effId}" value='${effVal}' placeholder='IDを入力' class="effect-input" data-skillid="${skillId}" data-level="${i}" data-field="effect" data-original='${effVal}' oninput="markChanged(this)">
+                                <button class="btn-secondary" style="padding: 6px 10px; font-size: 12px; white-space: nowrap;" onclick="openEffectModal('${effId}')">📋</button>
+                            </div>
+                         </div></div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function createSkillInput(label, value, fieldName, skillId, level, type, step="") {
+            const isDisabled = (value === "") ? "disabled" : "";
+            const uniqueId = `skill_${fieldName}_${level}`;
+            return `<div class="input-group"><label>${label} <span class="orig-value" id="orig_${uniqueId}">(基本: ${value === "" ? "なし" : value})</span></label><input type="${type}" id="${uniqueId}" ${step ? `step="${step}"` : ''} value="${value}" placeholder="${value === "" ? "N/A" : ""}" ${isDisabled} data-skillid="${skillId}" data-level="${level}" data-field="${fieldName}" data-original="${value}" oninput="markChanged(this)"></div>`;
+        }
+
+        function renderCampUI() {
+            const id = document.getElementById('campSelector').value;
+            const camp = parsedData.camp[id];
+            document.getElementById('campContainer').innerHTML = `<div class="level-col"><h4>キャンプコスト</h4><div class="input-group"><label>時間 (Time Cost) <span class="orig-value" id="orig_camp_cost_${id}">(基本: ${camp.cost})</span></label><input type="number" id="camp_cost_${id}" value="${camp.cost}" data-original="${camp.cost}" data-campid="${id}" oninput="markChanged(this)"></div></div>`;
+        }
+
+        function updateSkillData(skillId, level, fieldName, newValue) { parsedData.skills[skillId][level][fieldName] = newValue; }
+
+        function buildFinalText() {
+            let lines = [...originalLines]; 
+            parsedData.armour.forEach(item => {
+                if (!item) return;
+                let newLine = `armour: .name "${item.name}" .def ${document.getElementById(`armour_def_${item.level}`).value}% .prot ${document.getElementById(`armour_prot_${item.level}`).value} .hp ${document.getElementById(`armour_hp_${item.level}`).value} .spd ${document.getElementById(`armour_spd_${item.level}`).value}`;
+                let req = document.getElementById(`armour_req_${item.level}`).value;
+                if (req !== "") newLine += ` .upgradeRequirementCode ${req}`;
+                lines[item.lineIndex] = newLine;
+            });
+
+            parsedData.weapon.forEach(item => {
+                if (!item) return;
+                let newLine = `weapon: .name "${item.name}" .atk 0% .dmg ${document.getElementById(`weapon_minDmg_${item.level}`).value} ${document.getElementById(`weapon_maxDmg_${item.level}`).value} .crit ${document.getElementById(`weapon_crit_${item.level}`).value}% .spd ${document.getElementById(`weapon_spd_${item.level}`).value}`;
+                let req = document.getElementById(`weapon_req_${item.level}`).value;
+                if (req !== "") newLine += ` .upgradeRequirementCode ${req}`;
+                lines[item.lineIndex] = newLine;
+            });
+
+            for (let skillId in parsedData.skills) {
+                parsedData.skills[skillId].forEach(skill => {
+                    if (!skill) return;
+                    let newLine = skill.originalLine;
+                    if (skill.atk !== "") newLine = newLine.replace(/\.atk -?\d+%/, `.atk ${skill.atk}%`);
+                    if (skill.dmg !== "") newLine = newLine.replace(/\.dmg -?\d+%/, `.dmg ${skill.dmg}%`);
+                    if (skill.crit !== "") newLine = newLine.replace(/\.crit -?\d+(\.\d+)?%/, `.crit ${skill.crit}%`);
+                    if (skill.healMin !== "" && skill.healMax !== "") newLine = newLine.replace(/\.heal \d+ \d+/, `.heal ${skill.healMin} ${skill.healMax}`);
+                    if (skill.launch !== "") newLine = newLine.replace(/\.launch [~@\d]+/, `.launch ${skill.launch}`);
+                    if (skill.target !== "") newLine = newLine.replace(/\.target\s+[~@\d]+/, `.target ${skill.target}`);
+                    
+                    let newEffect = skill.effect.trim();
+                    if (skill.originalEffectStr) {
+                        if (newEffect !== "") newLine = newLine.replace(skill.originalEffectStr, `.effect ${newEffect}`);
+                        else newLine = newLine.replace(skill.originalEffectStr, ``); 
+                    } else if (newEffect !== "") newLine += ` .effect ${newEffect}`; 
+                    lines[skill.lineIndex] = newLine;
+                });
+            }
+
+            if (parsedData.resistances && parsedData.resistances.lineIndex !== undefined) {
+                lines[parsedData.resistances.lineIndex] = `resistances: .stun ${document.getElementById('res_stun').value}% .poison ${document.getElementById('res_poison').value}% .bleed ${document.getElementById('res_bleed').value}% .disease ${document.getElementById('res_disease').value}% .move ${document.getElementById('res_move').value}% .debuff ${document.getElementById('res_debuff').value}% .death_blow ${document.getElementById('res_death_blow').value}% .trap ${document.getElementById('res_trap').value}%`;
+            }
+            if (parsedData.tags.lines.length > 0) {
+                const rawTags = document.getElementById('misc_tags').value.split(',');
+                let newTagLines = rawTags.map(t => `tag: .id "${t.trim()}"`).filter(t => t !== `tag: .id ""`);
+                parsedData.tags.lines.forEach(lineIdx => lines[lineIdx] = null);
+                if (newTagLines.length > 0) lines[parsedData.tags.lines[0]] = newTagLines.join('\n');
+            }
+            if (parsedData.move && parsedData.move.lineIndex !== undefined) lines[parsedData.move.lineIndex] = lines[parsedData.move.lineIndex].replace(/\.move \d+ \d+/, `.move ${document.getElementById('misc_move_back').value} ${document.getElementById('misc_move_fwd').value}`);
+            for (let id in parsedData.camp) lines[parsedData.camp[id].lineIndex] = parsedData.camp[id].originalLine.replace(/\.cost \d+/, `.cost ${parsedData.camp[id].cost}`);
+            
+            if (parsedData.skillSelection && parsedData.skillSelection.lineIndex !== undefined) lines[parsedData.skillSelection.lineIndex] = lines[parsedData.skillSelection.lineIndex].replace(/\.number_of_selected_combat_skills_max \d+/, `.number_of_selected_combat_skills_max ${document.getElementById('misc_skill_max').value}`);
+            if (parsedData.deathsDoor && parsedData.deathsDoor.lineIndex !== undefined) lines[parsedData.deathsDoor.lineIndex] = lines[parsedData.deathsDoor.lineIndex].replace(/\.buffs (.*?)\s+\.recovery_buffs/, `.buffs ${document.getElementById('misc_dd_buffs').value} .recovery_buffs`);
+            if (parsedData.generation && parsedData.generation.lineIndex !== undefined) {
+                lines[parsedData.generation.lineIndex] = lines[parsedData.generation.lineIndex].replace(/\.number_of_positive_quirks_min \d+/, `.number_of_positive_quirks_min ${document.getElementById('misc_gen_pmin').value}`).replace(/\.number_of_positive_quirks_max \d+/, `.number_of_positive_quirks_max ${document.getElementById('misc_gen_pmax').value}`);
+            }
+
+            return lines.filter(line => line !== null).join('\n');
+        }
+
+        function updatePreview() { document.getElementById('rawTextArea').value = buildFinalText(); }
+
+        function downloadFile() {
+            let textToSave = document.getElementById('rawTextArea').value;
+            if (!textToSave || document.getElementById('previewTab').classList.contains('active') === false) textToSave = buildFinalText();
+
+            // Electron環境の場合は直接保存 (IPC通信)
+            if (isElectron) {
+                const { ipcRenderer } = require('electron');
+                ipcRenderer.send('save-file', { name: originalFileName, content: textToSave });
+                ipcRenderer.once('save-success', (e, msg) => alert(msg));
+                // 保存したらローカルストレージの未保存キャッシュを消す
+                localStorage.removeItem('ddEditorAutoSave');
+            } else {
+                // ブラウザ環境の場合は通常のダウンロード
+                const blob = new Blob([textToSave], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = originalFileName; 
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                localStorage.removeItem('ddEditorAutoSave');
+            }
+        }
+    </script>
+</body>
+</html>

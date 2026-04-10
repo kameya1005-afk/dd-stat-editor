@@ -1,0 +1,13 @@
+{
+  "name": "dd-stat-editor",
+  "version": "1.0.0",
+  "description": "Darkest Dungeon Ultimate Stat Editor",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-packager . DD-Stat-Editor --platform=win32 --arch=x64 --out=dist --overwrite"
+  },
+  "dependencies": {
+    "electron": "^29.0.0"
+  }
+}
